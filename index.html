@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robo Taman</title>
+<meta name="claude:search" content="Game 3D untuk anak 5 sampai 8 tahun tentang arah: maju, mundur, belok kiri dan belok kanan. Pemain menyusun langkah dengan tombol perintah agar robot kecil berjalan di taman, menghindari pohon, semak dan kolam, lalu mengambil buah dan sayur: apel, wortel, jeruk dan brokoli. Diawali cerita animasi tentang misi Robo mengumpulkan makanan sehat untuk Piknik Sehat. Ada skor, tiga nyawa dan delapan level. Mirip game pemrograman anak seperti Algorun atau Rodocodo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#bfe6ff;--ink:#1d2a3a;--panel:#fff6d6;--edge:#f2c94c;--go:#2fbf5b;--red:#ff5a5f;--blue:#2f7dff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.4 "Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;color:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#2fa84f;color:#fff;flex-wrap:wrap}
+header h1{margin:0;font-size:28px;line-height:1.05;font-weight:800;margin-right:auto}
+.pill{background:rgba(0,0,0,.18);border-radius:999px;padding:2px 12px;font-weight:700;font-size:17px;white-space:nowrap}
+#hearts{display:flex;gap:3px}
+#hearts svg{width:24px;height:24px}
+</style>
+<header>
+  <h1>Robo Taman</h1>
+  <button class="pill" id="story" style="color:#fff">Cerita</button>
+  <span class="pill" id="lvl">Level 1</span>
+  <span class="pill">Skor <b id="score">0</b></span>
+  <span id="hearts" aria-label="Nyawa"></span>
+</header>
+
+<style>
+#stage{position:relative;flex:1;min-height:220px}
+#stage canvas{display:block;width:100%;height:100%}
+#goal{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.92);border-radius:16px;padding:6px 12px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100% - 20px);box-shadow:0 3px 0 rgba(0,0,0,.12)}
+#goal .it{display:inline-flex;align-items:center;gap:2px;transition:opacity .3s}
+#goal .it.got{opacity:.3}
+#goal svg{width:28px;height:28px}
+.pop{position:absolute;font-weight:800;font-size:26px;color:#ff8a00;text-shadow:0 2px 0 #fff;pointer-events:none;animation:up 1s ease-out forwards}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,40,60,.35);padding:16px}
+#ov[hidden]{display:none}
+#card{background:#fff;border-radius:24px;padding:22px 24px;max-width:420px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+#card h2{margin:0 0 6px;font-size:36px;line-height:1.05;color:#2fa84f}
+#card p{margin:0 0 16px}
+#card button{background:var(--go);color:#fff;font-weight:800;font-size:22px;padding:10px 28px;border-radius:999px;box-shadow:0 5px 0 #1f8a40}
+#card button:active{transform:translateY(3px);box-shadow:0 2px 0 #1f8a40}
+.shake{animation:shk .4s}
+@keyframes shk{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+<div id="stage">
+  <div id="goal"></div>
+  <div id="ov" hidden><div id="card">
+    <h2 id="ovT">Robo Taman</h2>
+    <p id="ovP">Bantu Robo mengambil barang di taman! Susun langkah dengan tombol <b>Maju</b>, <b>Mundur</b>, <b>Belok kiri</b> dan <b>Belok kanan</b>, lalu tekan <b>Jalan</b>. Segitiga kuning menunjukkan arah hadap Robo. Hati-hati dengan pohon, semak dan kolam.</p>
+    <button id="ovB">Ayo main</button>
+  </div></div>
+</div>
+
+<style>
+#panel{background:var(--panel);border-top:5px solid var(--edge);padding:10px 12px 12px;display:grid;gap:10px}
+#prog{display:flex;flex-wrap:wrap;gap:6px;min-height:50px;background:#fff;border-radius:14px;padding:6px;border:3px dashed #e5c46a;align-items:center}
+#prog .hint{color:#8a7a50;font-size:15px;padding:0 6px}
+.chip{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;padding:0}
+.chip svg{width:26px;height:26px}
+.chip.now{outline:4px solid #ff8a00;transform:scale(1.12)}
+.chip.done{opacity:.45}
+#ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.dir{width:84px;height:74px;border-radius:18px;color:#fff;display:grid;place-items:center;align-content:center;gap:0;box-shadow:0 5px 0 rgba(0,0,0,.25);padding:4px 2px;font-weight:800;font-size:14px;line-height:1.1}
+.dir svg{width:34px;height:34px}
+.dir:active,.act:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.u{background:#2f7dff}.d{background:#9b5cff}.l{background:#ff8a00}.r{background:#ff4f8b}
+.act{height:56px;border-radius:16px;padding:0 16px;font-weight:800;font-size:19px;box-shadow:0 5px 0 rgba(0,0,0,.2);background:#fff}
+#run{background:var(--go);color:#fff;font-size:22px;padding:0 26px}
+button:disabled{opacity:.45;cursor:default}
+.sep{width:10px}
+</style>
+<div id="panel">
+  <div id="prog" aria-label="Langkah robot"></div>
+  <div id="ctrl">
+    <button class="dir l" data-d="l"></button>
+    <button class="dir u" data-d="f"></button>
+    <button class="dir d" data-d="b"></button>
+    <button class="dir r" data-d="r"></button>
+    <span class="sep"></span>
+    <button class="act" id="undo">Hapus 1</button>
+    <button class="act" id="clr">Hapus semua</button>
+    <button class="act" id="run">Jalan!</button>
+  </div>
+</div>
+
+<style>
+#intro{position:fixed;inset:0;z-index:20;background:#bfe6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px}
+#intro[hidden]{display:none}
+#scene{width:min(100%,720px,calc((100vh - 240px)*1.54));aspect-ratio:400/260;border-radius:24px;overflow:hidden;box-shadow:0 6px 0 rgba(0,0,0,.12);background:#fff}
+#scene svg{display:block;width:100%;height:100%}
+#talk{width:min(100%,720px);background:#fff;border-radius:20px;padding:10px 16px;box-shadow:0 5px 0 rgba(0,0,0,.12);min-height:100px}
+#who{font-weight:800;color:#2fa84f;font-size:15px}
+#say{margin:0;font-size:20px;line-height:1.35;font-weight:600}
+#inav{display:flex;gap:10px;width:min(100%,720px);align-items:center}
+#dots{display:flex;gap:6px;margin-right:auto}
+#dots i{width:12px;height:12px;border-radius:50%;background:#fff}
+#dots i.on{background:#2fa84f}
+#skip{background:transparent;text-decoration:underline;font-weight:700;padding:10px}
+#next{background:#2fa84f;color:#fff;font-weight:800;font-size:20px;padding:10px 26px;border-radius:999px;box-shadow:0 5px 0 #1f8a40}
+#next:active{transform:translateY(3px);box-shadow:0 2px 0 #1f8a40}
+#scene text{font-family:"Baloo 2",sans-serif;font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:4px;fill:#1d2a3a}
+.a{transform-box:fill-box;transform-origin:center}
+.pp{animation:pp .55s cubic-bezier(.3,1.6,.5,1) both}@keyframes pp{from{transform:scale(0)}}
+.bob{animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}
+.wave{transform-origin:50% 8%;animation:wave .5s ease-in-out infinite alternate}@keyframes wave{from{transform:rotate(-120deg)}to{transform:rotate(-160deg)}}
+.blink{animation:blink 3s infinite}@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.glow{animation:glow .8s infinite alternate}@keyframes glow{to{fill:#ffe14d}}
+.sway{transform-origin:50% 100%;animation:sway 2.6s ease-in-out infinite}@keyframes sway{50%{transform:rotate(-4deg) translateY(2px)}}
+.inL{animation:inL .9s ease-out both}@keyframes inL{from{transform:translateX(-320px)}}
+.inR{animation:inR .9s ease-out both}@keyframes inR{from{transform:translateX(320px)}}
+.spin{animation:spin 12s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.drift{animation:drift 9s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(40px)}}
+.fly{animation:fly 1s ease-in both}@keyframes fly{to{transform:translate(var(--x),var(--y)) scale(.5);opacity:0}}
+.d1{animation-delay:.3s}.d2{animation-delay:.7s}.d3{animation-delay:1.1s}.d4{animation-delay:1.5s}.d5{animation-delay:1.9s}.d6{animation-delay:2.3s}
+</style>
+<div id="intro">
+  <div id="scene"></div>
+  <div id="talk"><div id="who"></div><p id="say"></p></div>
+  <div id="inav"><div id="dots"></div><button id="skip">Lewati</button><button id="next">Lanjut</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const HEAD=[[0,-1],[1,0],[0,1],[-1,0]];
+const sv=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICO={f:sv('<path d="M12 20V5M6 10l6-6 6 6"/>'),b:sv('<path d="M12 4v15M6 14l6 6 6-6"/>'),
+ l:sv('<path d="M17 21v-7a5 5 0 0 0-5-5H5"/><path d="M9 4.5 4.5 9 9 13.5"/>'),
+ r:sv('<path d="M7 21v-7a5 5 0 0 1 5-5h7"/><path d="M15 4.5 19.5 9 15 13.5"/>')};
+const LABEL={f:'Maju',b:'Mundur',l:'Belok kiri',r:'Belok kanan'};
+const arrow=k=>ICO[k];
+const heart=on=>`<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="${on?'#ff4f6d':'rgba(255,255,255,.35)'}" stroke="#fff" stroke-width="1.5"/></svg>`;
+const ICON={
+ A:'<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="7" fill="#e53935"/><path d="M12 7V3" stroke="#6d4c41" stroke-width="2"/><ellipse cx="15.5" cy="5" rx="3" ry="1.6" fill="#43a047"/></svg>',
+ F:'<svg viewBox="0 0 24 24"><path d="M10 13h4l1 9H9z" fill="#9ccc65"/><g fill="#2e7d32"><circle cx="7" cy="10" r="4"/><circle cx="17" cy="10" r="4"/><circle cx="12" cy="6" r="4.5"/><circle cx="12" cy="11" r="4"/></g></svg>',
+ S:'<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8" fill="#ff9800"/><circle cx="9" cy="12" r=".8" fill="#e67e00"/><circle cx="14" cy="16" r=".8" fill="#e67e00"/><circle cx="15" cy="11" r=".8" fill="#e67e00"/><ellipse cx="15" cy="5.5" rx="3" ry="1.5" fill="#43a047"/></svg>',
+ C:'<svg viewBox="0 0 24 24"><path d="M8 8h8l-4 14z" fill="#ff8a00"/><path d="M12 8 9 2M12 8V1M12 8l3-6" stroke="#43a047" stroke-width="2"/></svg>'};
+const NAME={A:'apel',F:'brokoli',S:'jeruk',C:'wortel',T:'pohon',B:'semak',W:'kolam'};
+const FACT={A:'Apel punya serat yang membuat perut sehat.',C:'Wortel punya vitamin A untuk mata yang sehat.',S:'Jeruk punya vitamin C supaya tubuh tidak mudah sakit.',F:'Brokoli punya kalsium untuk tulang yang kuat.'};
+
+const LEVELS=[
+ ["......","......","......",".R..A.","......","......"],
+ ["......","....A.","......","......",".R....","......"],
+ ["..T...",".F..A.","..T...","......",".R..T.","......"],
+ ["TT..TT",".A..C.","..WW..","..WW..","R....T","TT...."],
+ ["S.T...","..T.B.",".....S",".BB...","..R.T.","......"],
+ ["A...TS",".TT...","...W..",".F.W.C","..R...","T....T"],
+ ["..B..S","F.B...","..B.T.","....T.",".TTR..","A....."],
+ ["C.W..A","..W.T.","..W...","....W.",".R..W.","T...F."]];
+const MAXP=30;
+
+let lvl=0,score=0,temp=0,lives=3,prog=[],running=false,items={},grid,start,robotPos,ac;
+
+/* ---------- 3D ---------- */
+const stage=$('#stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xbfe6ff);
+scene.fog=new THREE.Fog(0xbfe6ff,16,30);
+const cam=new THREE.PerspectiveCamera(45,1,.1,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6fae4f,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.8);
+sun.position.set(4,9,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});
+scene.add(sun);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const mesh=(geo,c,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,typeof c=='number'?M(c):c);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m};
+const W=(c)=>c-2.5;
+
+// ground and garden decor
+const ground=mesh(new THREE.CircleGeometry(30,48),0x7cc95a);ground.rotation.x=-Math.PI/2;scene.add(ground);
+const board=new THREE.Group();scene.add(board);
+for(let r=0;r<6;r++)for(let c=0;c<6;c++)board.add(mesh(new THREE.BoxGeometry(.96,.12,.96),(r+c)%2?0xa7e276:0x92d466,W(c),.06,W(r)));
+// fence
+const fence=new THREE.Group();scene.add(fence);
+for(let i=-3.3;i<=3.31;i+=.55){
+ for(const [x,z] of [[i,-3.4],[i,3.4],[-3.4,i],[3.4,i]]) fence.add(mesh(new THREE.BoxGeometry(.1,.45,.1),0xffffff,x,.22,z));
+}
+for(const s of [-1,1]){fence.add(mesh(new THREE.BoxGeometry(6.9,.07,.05),0xffffff,0,.32,3.4*s));fence.add(mesh(new THREE.BoxGeometry(.05,.07,6.9),0xffffff,3.4*s,.32,0))}
+// trees and flowers outside
+function tree(x,z,s=1){const g=new THREE.Group();g.add(mesh(new THREE.CylinderGeometry(.08*s,.11*s,.55*s,8),0x8d5a3b,0,.28*s,0));g.add(mesh(new THREE.SphereGeometry(.38*s,14,12),0x3fa34d,0,.78*s,0));g.add(mesh(new THREE.SphereGeometry(.26*s,12,10),0x4cbb5a,.12*s,1.05*s,.05*s));g.position.set(x,0,z);return g}
+function bush(x,z){const g=new THREE.Group();[[0,.22,0,.27],[-.2,.17,.08,.2],[.2,.17,.05,.21]].forEach(([a,b,c,r])=>g.add(mesh(new THREE.SphereGeometry(r,12,10),0x2e8b57,a,b,c)));[[.05,.42,.15],[-.15,.3,.22],[.22,.3,.18]].forEach(([a,b,c])=>g.add(mesh(new THREE.SphereGeometry(.045,8,6),0xff5a7a,a,b,c)));g.position.set(x,.1,z);return g}
+[[-5,-4,1.6],[5,-4.5,1.8],[-6,1,1.4],[6,0,1.5],[-4.5,5,1.2],[5,4.5,1.3],[0,-6,2],[-2.5,-6,1.5],[3,-6.5,1.7]].forEach(a=>scene.add(tree(...a)));
+const pc=[0xff6fb0,0xffd600,0xffffff,0xff8a00,0xb084ff];
+for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,d=4.2+Math.random()*5;const f=mesh(new THREE.SphereGeometry(.07,6,5),pc[i%5],Math.cos(a)*d,.1,Math.sin(a)*d);scene.add(f)}
+// clouds
+const clouds=[];
+for(let i=0;i<4;i++){const g=new THREE.Group();const w=new THREE.MeshLambertMaterial({color:0xffffff});[[0,0,.8],[.7,-.1,.6],[-.7,-.1,.6]].forEach(([x,y,r])=>g.add(new THREE.Mesh(new THREE.SphereGeometry(r,12,10),w).translateX(x).translateY(y)));g.position.set(-8+i*5,5+i%2,-9-i);scene.add(g);clouds.push(g)}
+
+// robot
+const robot=new THREE.Group();
+{
+ const wh=0xf4f6fb,bl=0x2f7dff,dk=0x1d2433;
+ robot.add(mesh(new THREE.BoxGeometry(.48,.38,.4),wh,0,.42,0));
+ robot.add(mesh(new THREE.BoxGeometry(.3,.18,.04),bl,0,.42,.21));
+ robot.add(mesh(new THREE.SphereGeometry(.035,8,6),0xffd600,0,.42,.235));
+ const head=new THREE.Group();head.position.y=.86;robot.add(head);robot.userData.head=head;
+ head.add(mesh(new THREE.BoxGeometry(.56,.42,.44),wh));
+ head.add(mesh(new THREE.BoxGeometry(.46,.28,.02),dk,0,0,.225));
+ const eyeM=new THREE.MeshBasicMaterial({color:0x5ff2ff});
+ const eyes=[-.1,.1].map(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),eyeM);e.position.set(x,.02,.24);head.add(e);return e});
+ robot.userData.eyes=eyes;
+ const smile=new THREE.Mesh(new THREE.TorusGeometry(.06,.012,6,12,Math.PI),eyeM);smile.rotation.z=Math.PI;smile.position.set(0,-.06,.24);head.add(smile);
+ [-.2,.2].forEach(x=>head.add(mesh(new THREE.SphereGeometry(.035,8,6),0xff8fb0,x,-.08,.225)));
+ head.add(mesh(new THREE.CylinderGeometry(.015,.015,.2,6),0x9aa3b5,0,.3,0));
+ const bulb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),new THREE.MeshBasicMaterial({color:0xff8a00}));bulb.position.y=.42;head.add(bulb);
+ [-.29,.29].forEach(x=>{const w=mesh(new THREE.CylinderGeometry(.14,.14,.1,16),dk,x,.14,0);w.rotation.z=Math.PI/2;robot.add(w)});
+ [-.3,.3].forEach(x=>robot.add(mesh(new THREE.BoxGeometry(.08,.26,.1),bl,x,.47,0)));
+ const ts=new THREE.Shape();ts.moveTo(0,.2);ts.lineTo(-.2,-.08);ts.lineTo(.2,-.08);ts.closePath();
+ const tri=new THREE.Mesh(new THREE.ShapeGeometry(ts),new THREE.MeshBasicMaterial({color:0xffd600,side:THREE.DoubleSide}));
+ tri.rotation.x=Math.PI/2;tri.position.set(0,.02,.45);robot.add(tri);
+}
+scene.add(robot);
+
+// items
+function makeItem(t){
+ const g=new THREE.Group();
+ if(t=='A'){g.add(mesh(new THREE.SphereGeometry(.22,16,14),0xe53935,0,.38,0));g.add(mesh(new THREE.CylinderGeometry(.02,.02,.14,6),0x6d4c41,0,.62,0));const l=mesh(new THREE.SphereGeometry(.07,8,6),0x43a047,.07,.64,0);l.scale.set(1.6,.5,1);g.add(l)}
+ if(t=='F'){g.add(mesh(new THREE.CylinderGeometry(.07,.09,.3,8),0x9ccc65,0,.15,0));[[0,.42,0,.15],[.13,.36,0,.11],[-.13,.36,0,.11],[0,.36,.13,.11],[0,.36,-.13,.11]].forEach(([x,y,z,r])=>g.add(mesh(new THREE.SphereGeometry(r,10,8),0x2e7d32,x,y,z)))}
+ if(t=='S'){g.add(mesh(new THREE.SphereGeometry(.22,16,14),0xff9800,0,.36,0));g.add(mesh(new THREE.CylinderGeometry(.02,.02,.06,6),0x6d4c41,0,.59,0));const l=mesh(new THREE.SphereGeometry(.07,8,6),0x43a047,.07,.6,0);l.scale.set(1.6,.5,1);g.add(l)}
+ if(t=='C'){const c=mesh(new THREE.ConeGeometry(.12,.46,12),0xff8a00,0,.32,0);c.rotation.x=Math.PI;g.add(c);[-.4,0,.4].forEach(a=>{const l=mesh(new THREE.ConeGeometry(.03,.22,6),0x43a047,Math.sin(a)*.05,.64,0);l.rotation.z=a;g.add(l)})}
+ g.userData.spin=true;return g;
+}
+const levelObjs=new THREE.Group();scene.add(levelObjs);
+
+/* ---------- sound ---------- */
+function beep(f,d=.12,type='sine',v=.15,when=0){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ac.destination);const t=ac.currentTime+when;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d)}
+const tune=(ns,type='triangle')=>ns.forEach((f,i)=>beep(f,.18,type,.15,i*.12));
+
+/* ---------- level ---------- */
+function load(reset){
+ const map=LEVELS[lvl];grid=map.map(r=>r.split(''));
+ while(levelObjs.children.length)levelObjs.remove(levelObjs.children[0]);
+ items={};
+ grid.forEach((row,r)=>row.forEach((ch,c)=>{
+  if(ch=='R'){start={c,r};grid[r][c]='.'}
+  else if(ch=='T')levelObjs.add(tree(W(c),W(r),.9));
+  else if(ch=='B')levelObjs.add(bush(W(c),W(r)));
+  else if(ch=='W'){const w=new THREE.Mesh(new THREE.BoxGeometry(1,.04,1),new THREE.MeshLambertMaterial({color:0x4fb3ff}));w.position.set(W(c),.13,W(r));levelObjs.add(w);if((r+c)%2){const p=mesh(new THREE.CylinderGeometry(.16,.16,.02,12),0x4caf50,W(c)+.15,.16,W(r)-.1);levelObjs.add(p)}}
+  else if('AFSC'.includes(ch)){const g=makeItem(ch);g.position.set(W(c),.1,W(r));g.userData.ph=Math.random()*6;levelObjs.add(g);items[r+','+c]={t:ch,g,got:false}}
+ }));
+ robotPos={...start,h:0};robot.position.set(W(start.c),.12,W(start.r));robot.rotation.set(0,Math.PI,0);
+ temp=0;
+ if(reset)prog=[];
+ $('#lvl').textContent='Level '+(lvl+1)+' / '+LEVELS.length;
+ drawGoal();drawProg();drawHud();
+}
+function drawGoal(){
+ const list=Object.values(items);
+ $('#goal').innerHTML='Ambil: '+list.map(i=>`<span class="it${i.got?' got':''}">${ICON[i.t]}</span>`).join('');
+}
+function drawHud(){$('#score').textContent=score+temp;$('#hearts').innerHTML=[0,1,2].map(i=>heart(i<lives)).join('')}
+const COL={f:'#2f7dff',b:'#9b5cff',l:'#ff8a00',r:'#ff4f8b'};
+function drawProg(cur=-1){
+ $('#prog').innerHTML=prog.length?prog.map((k,i)=>`<button class="chip${i==cur?' now':''}${cur>i?' done':''}" data-i="${i}" style="background:${COL[k]}" aria-label="Langkah ${i+1}">${arrow(k)}</button>`).join(''):'<span class="hint">Tekan Maju, Mundur, Belok kiri atau Belok kanan untuk menyusun langkah Robo</span>';
+ for(const b of document.querySelectorAll('#ctrl button'))b.disabled=running;
+ $('#run').disabled=running||!prog.length;
+}
+
+/* ---------- animation ---------- */
+const tween=(ms,fn)=>new Promise(res=>{const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/ms);fn(k);k<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)});
+const ease=k=>k<.5?2*k*k:1-(-2*k+2)**2/2;
+async function turn(s){
+ const a=robot.rotation.y,diff=-s*Math.PI/2;beep(s>0?560:480,.1,'square',.06);
+ await tween(350,k=>robot.rotation.y=a+diff*ease(k));
+ robot.rotation.y=a+diff;
+}
+async function moveTo(c,r){
+ const x0=robot.position.x,z0=robot.position.z,x1=W(c),z1=W(r);beep(660,.08,'triangle',.08);
+ await tween(380,k=>{const e=ease(k);robot.position.x=x0+(x1-x0)*e;robot.position.z=z0+(z1-z0)*e;robot.position.y=.12+Math.sin(k*Math.PI)*.18});
+}
+async function bump(d){
+ const x0=robot.position.x,z0=robot.position.z;beep(140,.3,'sawtooth',.12);
+ await tween(300,k=>{const s=Math.sin(k*Math.PI)*.3;robot.position.x=x0+d.dx*s;robot.position.z=z0+d.dz*s;robot.rotation.z=Math.sin(k*Math.PI*4)*.15});
+ robot.rotation.z=0;stage.classList.add('shake');setTimeout(()=>stage.classList.remove('shake'),400);
+}
+function popAt(g,text){
+ const v=g.position.clone();v.y+=.8;v.project(cam);
+ const el=document.createElement('div');el.className='pop';el.textContent=text;
+ el.style.left=((v.x+1)/2*stage.clientWidth-20)+'px';el.style.top=((1-v.y)/2*stage.clientHeight)+'px';
+ stage.appendChild(el);setTimeout(()=>el.remove(),1000);
+}
+function collect(it){
+ it.got=true;temp+=50;popAt(it.g,'+50');tune([784,988,1175]);
+ const g=it.g;tween(450,k=>{g.scale.setScalar(1+k*.6-k*k*1.6);g.position.y=.1+k*.8}).then(()=>levelObjs.remove(g));
+ drawGoal();drawHud();
+}
+
+/* ---------- run ---------- */
+async function run(){
+ if(running||!prog.length)return;
+ running=true;drawProg(0);
+ let win=false,msg='';
+ for(let i=0;i<prog.length;i++){
+  drawProg(i);const k=prog[i];
+  if(k=='l'||k=='r'){const s=k=='r'?1:-1;await turn(s);robotPos.h=(robotPos.h+s+4)%4;continue}
+  const v=HEAD[robotPos.h],m=k=='f'?1:-1,d={dx:v[0]*m,dz:v[1]*m};
+  const c=robotPos.c+d.dx,r=robotPos.r+d.dz;
+  if(c<0||r<0||c>5||r>5){await bump(d);msg='Ups! Robo hampir keluar dari taman.';break}
+  const ch=grid[r][c];
+  if('TBW'.includes(ch)){await bump(d);msg='Aduh! Robo menabrak '+NAME[ch]+'.';break}
+  await moveTo(c,r);robotPos.c=c;robotPos.r=r;
+  const it=items[r+','+c];if(it&&!it.got)collect(it);
+  if(Object.values(items).every(i=>i.got)){win=true;break}
+ }
+ await new Promise(r=>setTimeout(r,500));
+ running=false;
+ if(win){
+  score+=temp+100;temp=0;drawHud();tune([523,659,784,1047]);
+  const ts=[...new Set(Object.values(items).map(i=>i.t))],fact=FACT[ts[lvl%ts.length]];
+  if(lvl==LEVELS.length-1)show('Misi berhasil!','Semua buah dan sayur sudah terkumpul untuk Piknik Sehat. Teman-teman kembali kuat dan ceria! Skor akhirmu '+score+'.','Main lagi',()=>{lvl=0;score=0;lives=3;load(true)});
+  else show('Hebat!',fact+' Bonus +100!','Level berikutnya',()=>{lvl++;load(true)});
+ }else{
+  if(!msg)msg='Masih ada barang yang belum diambil.';
+  lives--;temp=0;drawHud();tune([392,330,262],'sawtooth');
+  if(lives<=0)show('Nyawa habis','Skormu '+score+'. Ayo coba lagi dari awal!','Mulai lagi',()=>{lvl=0;score=0;lives=3;load(true)});
+  else show('Coba lagi',msg+' Ubah langkahnya, lalu tekan Jalan.','Oke',()=>load(false));
+ }
+}
+
+/* ---------- ui ---------- */
+let ovCb=null;
+function show(t,p,b,cb){$('#ovT').textContent=t;$('#ovP').textContent=p;$('#ovB').textContent=b;ovCb=cb;$('#ov').hidden=false;$('#ovB').focus()}
+function initAudio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
+$('#ovB').addEventListener('click',()=>{
+ initAudio();
+ $('#ov').hidden=true;const f=ovCb;ovCb=null;if(f)f();drawProg();
+});
+function add(k){if(running||prog.length>=MAXP)return;prog.push(k);beep({f:600,b:450,l:500,r:700}[k],.08,'triangle',.1);drawProg()}
+document.querySelectorAll('.dir').forEach(b=>{b.innerHTML=arrow(b.dataset.d)+LABEL[b.dataset.d];b.addEventListener('click',()=>add(b.dataset.d))});
+$('#prog').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b||running)return;prog.splice(+b.dataset.i,1);beep(300,.06);drawProg()});
+$('#undo').addEventListener('click',()=>{if(!running){prog.pop();drawProg()}});
+$('#clr').addEventListener('click',()=>{if(!running){prog=[];drawProg()}});
+$('#run').addEventListener('click',run);
+addEventListener('keydown',e=>{
+ if(!$('#ov').hidden||!$('#intro').hidden)return;
+ const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];
+ if(k){e.preventDefault();add(k)}else if(e.key=='Enter'||e.key==' '){e.preventDefault();run()}else if(e.key=='Backspace'){prog.pop();drawProg()}
+});
+
+function resize(){
+ const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
+ const k=cam.aspect<1.25?1.25/cam.aspect:1;cam.position.set(0,7.6*k,6.4*k);cam.lookAt(0,0,.5);cam.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+let blink=0;
+renderer.setAnimationLoop(t=>{
+ const s=t/1000;
+ levelObjs.children.forEach(g=>{if(g.userData.spin){g.rotation.y=s*1.2+g.userData.ph;if(!running||g.position.y<.2)g.position.y=.1+Math.sin(s*2+g.userData.ph)*.06}});
+ robot.userData.head.rotation.z=Math.sin(s*2)*.05;
+ if(t>blink){robot.userData.eyes.forEach(e=>e.scale.y=.15);if(t>blink+120)blink=t+2000+Math.random()*2500}else robot.userData.eyes.forEach(e=>e.scale.y=1);
+ clouds.forEach((c,i)=>{c.position.x+=.004*(1+i*.3);if(c.position.x>12)c.position.x=-12});
+ renderer.render(scene,cam);
+});
+
+/* ---------- intro story ---------- */
+const sky=(gray)=>`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gray?'#aebccb':'#8fd3ff'}"/><stop offset="1" stop-color="${gray?'#dde3ea':'#dcf2ff'}"/></linearGradient></defs>
+<rect width="400" height="260" fill="url(#sk)"/>
+${gray?`<g class="a drift"><ellipse cx="300" cy="50" rx="50" ry="18" fill="#8d99a8"/><ellipse cx="330" cy="40" rx="30" ry="18" fill="#8d99a8"/></g>`:
+`<g transform="translate(350 45)"><g class="a spin">${[0,45,90,135,180,225,270,315].map(r=>`<rect x="-3" y="-38" width="6" height="12" rx="3" fill="#ffc400" transform="rotate(${r})"/>`).join('')}<circle r="22" fill="#ffd84d"/></g></g>`}
+<g class="a drift"><ellipse cx="80" cy="45" rx="34" ry="13" fill="#fff"/><ellipse cx="100" cy="37" rx="22" ry="14" fill="#fff"/></g>
+<ellipse cx="80" cy="262" rx="210" ry="75" fill="${gray?'#8fb07a':'#8fd466'}"/><ellipse cx="340" cy="266" rx="210" ry="80" fill="${gray?'#7f9f6c':'#7cc95a'}"/>
+<rect y="222" width="400" height="38" fill="${gray?'#7f9f6c':'#7cc95a'}"/>
+${[20,60,100,140,180,220,260,300,340,380].map(x=>`<rect x="${x-3}" y="196" width="6" height="28" rx="2" fill="#fff" opacity=".85"/>`).join('')}<rect y="204" width="400" height="5" fill="#fff" opacity=".85"/>`;
+const flowers=()=>[[30,238,'#ff6fb0'],[70,246,'#ffd600'],[330,240,'#fff'],[372,248,'#ff6fb0']].map(([x,y,c])=>`<g class="a sway"><path d="M${x} ${y}v14" stroke="#2e7d32" stroke-width="3"/><circle cx="${x}" cy="${y}" r="7" fill="${c}"/><circle cx="${x}" cy="${y}" r="3" fill="#ff8a00"/></g>`).join('');
+function roboSvg(x,y,s,o={}){
+ const mouth=o.sad?'<path d="M42 66q8-7 16 0" stroke="#5ff2ff" stroke-width="3" fill="none" stroke-linecap="round"/>':'<path d="M42 62q8 8 16 0" stroke="#5ff2ff" stroke-width="3" fill="none" stroke-linecap="round"/>';
+ return `<g transform="translate(${x} ${y}) scale(${s})"><g class="a ${o.cls||''}"><g class="a bob">
+ <line x1="50" y1="8" x2="50" y2="28" stroke="#9aa3b5" stroke-width="4"/><circle class="glow" cx="50" cy="8" r="8" fill="#ff8a00"/>
+ <rect x="8" y="86" width="14" height="32" rx="7" fill="#2f7dff" stroke="#1d2433" stroke-width="2"/>
+ <rect class="a ${o.wave?'wave':''}" x="78" y="86" width="14" height="32" rx="7" fill="#2f7dff" stroke="#1d2433" stroke-width="2"/>
+ <rect x="20" y="84" width="60" height="40" rx="12" fill="#2f7dff" stroke="#1d2433" stroke-width="3"/><circle cx="50" cy="102" r="6" fill="#ffd600"/>
+ <circle cx="30" cy="128" r="12" fill="#1d2433"/><circle cx="70" cy="128" r="12" fill="#1d2433"/>
+ <rect x="8" y="26" width="84" height="60" rx="18" fill="#f4f6fb" stroke="#1d2433" stroke-width="3"/>
+ <rect x="18" y="36" width="64" height="40" rx="11" fill="#1d2433"/>
+ <g class="a blink"><circle cx="37" cy="51" r="6.5" fill="#5ff2ff"/><circle cx="63" cy="51" r="6.5" fill="#5ff2ff"/></g>${mouth}
+ <circle cx="16" cy="70" r="4" fill="#ff8fb0"/><circle cx="84" cy="70" r="4" fill="#ff8fb0"/>
+ ${o.basket?'<path d="M26 104h48l-6 26H32z" fill="#c68642" stroke="#8d5a2b" stroke-width="3"/><path d="M32 104q18-26 36 0" stroke="#8d5a2b" stroke-width="4" fill="none"/>':''}
+ </g></g></g>`;
+}
+function kidSvg(x,shirt,skin,hair,hold,dl){
+ const held=hold=='candy'?'<g transform="translate(22 -30)"><path d="M-12 0l6-5v10zM12 0l-6-5v10z" fill="#ff6fb0"/><circle r="6" fill="#ff4f8b"/></g>':'<rect x="14" y="-40" width="18" height="22" rx="3" fill="#ffb300" stroke="#e65100" stroke-width="2"/>';
+ return `<g transform="translate(${x} 228)"><g class="a sway ${dl}">
+ <rect x="-12" y="-14" width="9" height="16" rx="4" fill="#4a5568"/><rect x="3" y="-14" width="9" height="16" rx="4" fill="#4a5568"/>
+ <rect x="-16" y="-46" width="32" height="36" rx="10" fill="${shirt}"/>
+ <circle cy="-64" r="19" fill="${skin}"/><path d="M-19 -66a19 19 0 0 1 38 0q-10-10-19-6q-9-4-19 6z" fill="${hair}"/>
+ <circle cx="-7" cy="-63" r="2.5" fill="#1d2433"/><circle cx="7" cy="-63" r="2.5" fill="#1d2433"/>
+ <path d="M-6 -51q6-5 12 0" stroke="#1d2433" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+ <path d="M-12 -70l6 -3M12 -70l-6 -3" stroke="#1d2433" stroke-width="2" stroke-linecap="round"/>${held}</g></g>`;
+}
+const nenekSvg=(x,cls)=>`<g transform="translate(${x} 232) scale(1.25)"><g class="a ${cls}"><g class="a bob">
+ <rect x="-20" y="-52" width="40" height="50" rx="12" fill="#e57373"/><rect x="-14" y="-40" width="28" height="36" rx="6" fill="#81c784"/>
+ <circle cy="-70" r="19" fill="#f3c7a1"/><circle cy="-88" r="8" fill="#e0e0e0"/><path d="M-19 -72a19 19 0 0 1 38 0q-19-12-38 0z" fill="#e0e0e0"/>
+ <ellipse cy="-82" rx="30" ry="7" fill="#f2c94c"/><path d="M-15 -83q15-24 30 0z" fill="#f2c94c"/><rect x="-15" y="-86" width="30" height="4" fill="#e57373"/>
+ <circle cx="-7" cy="-69" r="2.5" fill="#1d2433"/><circle cx="7" cy="-69" r="2.5" fill="#1d2433"/>
+ <path d="M-7 -60q7 6 14 0" stroke="#1d2433" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+ <circle cx="-12" cy="-62" r="3" fill="#ff8fb0"/><circle cx="12" cy="-62" r="3" fill="#ff8fb0"/>
+ <path d="M14 -26h30l-5 22H19z" fill="#c68642" stroke="#8d5a2b" stroke-width="2.5"/><path d="M19 -26q10-16 20 0" stroke="#8d5a2b" stroke-width="3" fill="none"/>
+ <circle cx="24" cy="-28" r="5" fill="#e53935"/><circle cx="33" cy="-29" r="5" fill="#ff9800"/></g></g></g>`;
+const food=(t,x,y,s,cls)=>`<g class="a ${cls}">${ICON[t].replace('<svg ',`<svg x="${x}" y="${y}" width="${s}" height="${s}" `)}</g>`;
+const SCENES=[
+ {who:'Robo',say:'Halo! Aku Robo, robot kecil penjaga Taman Ceria. Setiap pagi aku menyiram tanaman dan merawat kebun.',
+  svg:()=>sky()+flowers()+roboSvg(150,62,1.2,{cls:'inL',wave:true})},
+ {who:'Robo',say:'Tapi hari ini teman-teman di desa lemas dan sering sakit. Mereka terlalu banyak makan permen dan keripik.',
+  svg:()=>sky(true)+kidSvg(70,'#42a5f5','#f3c7a1','#4e342e','candy','')+kidSvg(150,'#ffca28','#c98f65','#1d2433','chips','d1')+kidSvg(230,'#ab47bc','#e0a77f','#6d4c41','candy','d2')+roboSvg(290,100,.9,{sad:true,cls:'inR'})},
+ {who:'Nenek Sari, tukang kebun',say:'Robo, tubuh kita butuh buah dan sayur! Isinya vitamin dan serat yang membuat kita kuat dan tidak mudah sakit.',
+  svg:()=>sky().replace(/<g transform="translate\(350 45\)">[\s\S]*?<\/g><\/g>/,'')+nenekSvg(80,'inL')+[['A','Apel','perut sehat'],['C','Wortel','mata sehat'],['S','Jeruk','jarang sakit'],['F','Brokoli','tulang kuat']].map(([t,n,l],i)=>{const x=168+(i%2)*120,y=18+Math.floor(i/2)*104;return `<g class="a pp d${i+1}">${ICON[t].replace('<svg ',`<svg x="${x+22}" y="${y}" width="52" height="52" `)}<text x="${x+48}" y="${y+68}" text-anchor="middle" font-size="15">${n}</text><text x="${x+48}" y="${y+84}" text-anchor="middle" font-size="12" style="font-weight:600">${l}</text></g>`}).join('')},
+ {who:'Nenek Sari, tukang kebun',say:'Misimu: ambil semua buah dan sayur di taman. Kita akan membuat Piknik Sehat supaya teman-teman kuat dan ceria lagi!',
+  svg:()=>sky()+flowers()+'<path d="M180 250l40-46h150l20 46z" fill="#e53935"/><path d="M200 250l30-46M250 250l15-46M300 250l0-46M350 250l-15-46M190 227h205" stroke="#fff" stroke-width="5" opacity=".7"/>'+roboSvg(50,92,.95,{basket:true,cls:'inL'})+
+  [['A',260,40],['C',310,70],['S',230,100],['F',330,20]].map(([t,x,y],i)=>`<g class="a pp d${i+1}"><g class="a bob">${ICON[t].replace('<svg ',`<svg x="${x}" y="${y}" width="44" height="44" `)}</g></g>`).join('')+
+  '<g class="a pp d5"><path d="M300 175c-12-14-30 0-15 14l15 13 15-13c15-14-3-28-15-14z" fill="#ff4f6d"/></g>'},
+ {who:'Robo',say:'Tapi aku hanya bisa bergerak kalau diberi perintah. Bantu aku ya! Pakai Maju, Mundur, Belok kiri dan Belok kanan.',
+  svg:()=>sky()+roboSvg(30,80,1,{wave:true,cls:'pp'})+['f','b','l','r'].map((k,i)=>{const x=150+i*62,y=70;return `<g class="a pp d${i+1}"><rect x="${x}" y="${y}" width="54" height="54" rx="14" fill="${COL[k]}" stroke="#fff" stroke-width="3"/>${ICO[k].replace('<svg ',`<svg x="${x+9}" y="${y+9}" width="36" height="36" `)}<text x="${x+27}" y="${y+76}" text-anchor="middle" font-size="12">${LABEL[k]}</text></g>`}).join('')}
+];
+let sc=0,typer=null,full='';
+function showScene(i){
+ sc=i;const s=SCENES[i];
+ $('#scene').innerHTML=`<svg viewBox="0 0 400 260" role="img" aria-label="${s.say}">${s.svg()}</svg>`;
+ $('#who').textContent=s.who;$('#dots').innerHTML=SCENES.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('');
+ $('#next').textContent=i==SCENES.length-1?'Mulai misi!':'Lanjut';
+ clearInterval(typer);full=s.say;let n=0;$('#say').textContent='';
+ typer=setInterval(()=>{n++;$('#say').textContent=full.slice(0,n);if(n%3==0)beep(s.who=='Robo'?880:520,.03,'square',.03);if(n>=full.length){clearInterval(typer);typer=null}},32);
+}
+function endIntro(){clearInterval(typer);typer=null;$('#intro').hidden=true;drawProg()}
+$('#next').addEventListener('click',()=>{
+ initAudio();
+ if(typer){clearInterval(typer);typer=null;$('#say').textContent=full;return}
+ if(sc<SCENES.length-1){beep(700,.08,"triangle",.1);showScene(sc+1)}else{tune([523,659,784,1047]);endIntro()}
+});
+$('#skip').addEventListener('click',()=>{initAudio();endIntro()});
+$('#story').addEventListener('click',()=>{if(running)return;$('#intro').hidden=false;showScene(0)});
+
+load(true);
+showScene(0);
+}
+</script>
+</body>
+</html>
